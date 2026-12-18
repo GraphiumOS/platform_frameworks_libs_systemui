@@ -19,6 +19,7 @@ package com.android.systemui.monet;
 
 import android.annotation.ColorInt;
 import android.annotation.NonNull;
+import android.annotation.Nullable;
 import android.annotation.Size;
 import android.app.WallpaperColors;
 import android.content.theming.ThemeStyle;
@@ -81,6 +82,24 @@ public class ColorScheme {
     public ColorScheme(@NonNull @Size(min = 1) List<Integer> seeds, boolean isDark,
             @ThemeStyle.Type int style,
             double contrastLevel, SpecVersion specVersion, Platform platform) {
+        this(seeds, isDark, style, contrastLevel, specVersion, platform, null, null);
+    }
+
+    /**
+     * A scheme with a color of its own for the secondary and the tertiary accent, instead of the
+     * ones that the style derives from the seed. A null color keeps the one of the style.
+     */
+    public ColorScheme(@ColorInt int seed, boolean isDark, @ThemeStyle.Type int style,
+            double contrastLevel, @Nullable @ColorInt Integer secondarySeed,
+            @Nullable @ColorInt Integer tertiarySeed) {
+        this(List.of(seed), isDark, style, contrastLevel, SpecVersion.SPEC_2026,
+                DynamicScheme.DEFAULT_PLATFORM, secondarySeed, tertiarySeed);
+    }
+
+    private ColorScheme(@NonNull @Size(min = 1) List<Integer> seeds, boolean isDark,
+            @ThemeStyle.Type int style,
+            double contrastLevel, SpecVersion specVersion, Platform platform,
+            @Nullable Integer secondarySeed, @Nullable Integer tertiarySeed) {
 
         this.mSeeds = seeds;
         this.mIsDark = isDark;
@@ -101,7 +120,7 @@ public class ColorScheme {
                                     : seed));
         }).toList();
 
-        mMaterialScheme = switch (style) {
+        DynamicScheme styleScheme = switch (style) {
             case ThemeStyle.SPRITZ -> new SchemeNeutral(seedHcts, isDark, contrastLevel,
                     specVersion,
                     platform);
@@ -129,6 +148,7 @@ public class ColorScheme {
                     contrastLevel);
             default -> throw new IllegalArgumentException("Unknown style: " + style);
         };
+        mMaterialScheme = withAccentSeeds(styleScheme, secondarySeed, tertiarySeed);
 
         mAccent1 = new TonalPalette(mMaterialScheme.primaryPalette);
         mAccent2 = new TonalPalette(mMaterialScheme.secondaryPalette);
@@ -171,6 +191,36 @@ public class ColorScheme {
 
     public ColorScheme(WallpaperColors wallpaperColors, boolean darkTheme) {
         this(wallpaperColors, darkTheme, ThemeStyle.TONAL_SPOT);
+    }
+
+    private static DynamicScheme withAccentSeeds(DynamicScheme scheme,
+            @Nullable Integer secondarySeed, @Nullable Integer tertiarySeed) {
+        if (secondarySeed == null && tertiarySeed == null) {
+            return scheme;
+        }
+        return new DynamicScheme(
+                scheme.sourceColorHctList,
+                scheme.variant,
+                scheme.isDark,
+                scheme.contrastLevel,
+                scheme.platform,
+                scheme.specVersion,
+                scheme.primaryPalette,
+                secondarySeed == null ? scheme.secondaryPalette
+                        : accentPalette(secondarySeed, 16.0),
+                tertiarySeed == null ? scheme.tertiaryPalette
+                        : accentPalette(tertiarySeed, 24.0),
+                scheme.neutralPalette,
+                scheme.neutralVariantPalette,
+                java.util.Optional.of(scheme.errorPalette));
+    }
+
+    /** The hue of a picked color, with at least the chroma of the accents of the styles. */
+    private static com.google.ux.material.libmonet.palettes.TonalPalette accentPalette(
+            int argb, double minChroma) {
+        Hct hct = Hct.fromInt(argb);
+        return com.google.ux.material.libmonet.palettes.TonalPalette.fromHueAndChroma(
+                hct.getHue(), Math.max(hct.getChroma(), minChroma));
     }
 
     public int getBackgroundColor() {
