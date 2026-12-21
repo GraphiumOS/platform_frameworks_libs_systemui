@@ -300,7 +300,7 @@ constructor(
         private val HOVER_EMPHASIZED_DECELERATE_INTERPOLATOR: Interpolator =
             PathInterpolator(0.05f, 0.7f, 0.1f, 1.0f)
 
-        @VisibleForTesting const val PRESSED_SCALE: Float = 1.1f
+        @VisibleForTesting const val PRESSED_SCALE: Float = 0.9f
 
         @VisibleForTesting const val HOVERED_SCALE: Float = 1.1f
         const val WHITE_SCRIM_ALPHA: Int = 138
